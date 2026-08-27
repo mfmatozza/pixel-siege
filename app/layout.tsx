@@ -8,6 +8,7 @@ import { BalanceProvider } from "@/components/shell/BalanceProvider";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { purchasableBundleKeys } from "@/lib/game/bundles.server";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -38,6 +39,8 @@ export default async function RootLayout({
     balance = me?.goldBalance ?? 0;
   }
 
+  const purchasable = purchasableBundleKeys();
+
   return (
     <html
       lang="en"
@@ -46,7 +49,7 @@ export default async function RootLayout({
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <SessionProvider session={session}>
           <BalanceProvider initial={balance}>
-            <SiteHeader />
+            <SiteHeader purchasable={purchasable} />
             <main className="flex min-h-0 flex-1 flex-col">{children}</main>
           </BalanceProvider>
         </SessionProvider>

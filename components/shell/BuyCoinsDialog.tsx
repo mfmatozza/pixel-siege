@@ -8,10 +8,14 @@ import { BUNDLES } from "@/lib/game/constants";
 export default function BuyCoinsDialog({
   open,
   onClose,
+  purchasable,
 }: {
   open: boolean;
   onClose: () => void;
+  /** Bundle keys with a Polar product id configured. */
+  purchasable: string[];
 }) {
+  const onSale = new Set(purchasable);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -48,7 +52,7 @@ export default function BuyCoinsDialog({
             </p>
 
             <ul className="mt-5 grid gap-3">
-              {BUNDLES.map((b) => (
+              {BUNDLES.filter((b) => onSale.has(b.key)).map((b) => (
                 <li key={b.key}>
                   <a
                     href={`/api/checkout?bundle=${b.key}`}
@@ -71,6 +75,12 @@ export default function BuyCoinsDialog({
                 </li>
               ))}
             </ul>
+
+            {onSale.size === 0 && (
+              <p className="mt-5 rounded-lg border border-dashed border-line p-4 text-center text-sm text-muted">
+                Coin bundles aren&apos;t on sale yet. Check back shortly.
+              </p>
+            )}
 
             <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-muted">
               Gold Coins are an in-game currency only. They have no cash value,

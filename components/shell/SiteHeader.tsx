@@ -39,7 +39,12 @@ function NavLinks({ pathname }: { pathname: string }) {
   );
 }
 
-export default function SiteHeader() {
+export default function SiteHeader({
+  purchasable,
+}: {
+  /** Bundle keys with a Polar product id configured. */
+  purchasable: string[];
+}) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { balance } = useBalance();
@@ -109,7 +114,11 @@ export default function SiteHeader() {
         </nav>
       </header>
 
-      <BuyCoinsDialog open={buyOpen} onClose={() => setBuyOpen(false)} />
+      <BuyCoinsDialog
+        open={buyOpen}
+        onClose={() => setBuyOpen(false)}
+        purchasable={purchasable}
+      />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import CoinFace from "@/components/coinflip/PixelCoin";
 import PixelButton from "@/components/ui/pixel-button";
 import { BUNDLES, CLAIM_COST } from "@/lib/game/constants";
+import { purchasableBundleKeys } from "@/lib/game/bundles.server";
 
 /**
  * Untouched squares only. Anything contested costs more, so this is the
@@ -12,6 +13,7 @@ const emptySquaresFor = (coins: number) => Math.floor(coins / CLAIM_COST);
 const FEATURED = "chest";
 
 export default function Pricing({ signedIn }: { signedIn: boolean }) {
+  const purchasable = new Set(purchasableBundleKeys());
   return (
     <section
       aria-labelledby="pricing-heading"
@@ -39,6 +41,7 @@ export default function Pricing({ signedIn }: { signedIn: boolean }) {
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {BUNDLES.map((bundle) => {
             const featured = bundle.key === FEATURED;
+            const available = purchasable.has(bundle.key);
             return (
               <div
                 key={bundle.key}
@@ -88,20 +91,28 @@ export default function Pricing({ signedIn }: { signedIn: boolean }) {
                 </div>
 
                 <div className="mt-4">
-                  <PixelButton
-                    href={
-                      signedIn
-                        ? `/api/checkout?bundle=${bundle.key}`
-                        : `/signin?next=${encodeURIComponent(`/api/checkout?bundle=${bundle.key}`)}`
-                    }
-                    variant={featured ? "primary" : "outline"}
-                    className="w-full"
-                    // A checkout link leaves the app, so it shouldn't be
-                    // client-side routed.
-                    prefetch={false}
-                  >
-                    Get {bundle.name}
-                  </PixelButton>
+                  {available ? (
+                    <PixelButton
+                      href={
+                        signedIn
+                          ? `/api/checkout?bundle=${bundle.key}`
+                          : `/signin?next=${encodeURIComponent(`/api/checkout?bundle=${bundle.key}`)}`
+                      }
+                      variant={featured ? "primary" : "outline"}
+                      className="w-full"
+                      // A checkout link leaves the app, so it shouldn't be
+                      // client-side routed.
+                      prefetch={false}
+                    >
+                      Get {bundle.name}
+                    </PixelButton>
+                  ) : (
+                    // No product id configured — say so rather than sending
+                    // the customer to a checkout that can't be built.
+                    <p className="rounded-lg border border-dashed border-line px-3 py-3 text-center text-xs font-semibold uppercase tracking-wide text-muted">
+                      Not on sale yet
+                    </p>
+                  )}
                 </div>
               </div>
             );
