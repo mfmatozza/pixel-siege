@@ -29,6 +29,7 @@ export async function GET() {
     by: number;
     n: number;
     owner: string | null;
+    paint: string | null;
     mine: number;
   }>(sql`
     SELECT
@@ -38,6 +39,9 @@ export async function GET() {
       -- Most common owner in the bucket, so a minimap cell reads as whoever
       -- dominates it rather than whoever happened to claim last.
       mode() WITHIN GROUP (ORDER BY owner_id) AS owner,
+      -- Squares carry their own colour now, so prefer the dominant paint in
+      -- the bucket over the dominant owner's default.
+      mode() WITHIN GROUP (ORDER BY color) FILTER (WHERE color IS NOT NULL) AS paint,
       count(*) FILTER (WHERE owner_id = ${me ?? null})::int AS mine
     FROM blocks
     WHERE owner_id IS NOT NULL
@@ -77,7 +81,7 @@ export async function GET() {
       y: b.by,
       n: b.n,
       mine: b.mine,
-      c: (b.owner && colorByOwner.get(b.owner)) || "#9a938a",
+      c: b.paint ?? (b.owner && colorByOwner.get(b.owner)) ?? "#9a938a",
     })),
     mine,
     mineTruncated: mine.length === MINE_LIMIT,

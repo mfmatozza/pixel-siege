@@ -54,6 +54,12 @@ export function priceFor(claims: number): number {
 /** Cost of an untouched square — the cheapest anything on the board can be. */
 export const CLAIM_COST = BASE_PRICE;
 
+/**
+ * Most squares one drawing can commit at once. Bounds the transaction (every
+ * row in the set is locked for its duration) and the size of a single request.
+ */
+export const MAX_DRAFT_SQUARES = 300;
+
 /** Coin flip pays 1.9× on a correct call (rounded). */
 export const COINFLIP_MULTIPLIER = 1.9;
 export const MIN_BET = 1;

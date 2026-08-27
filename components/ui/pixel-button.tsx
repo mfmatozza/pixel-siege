@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -119,13 +119,14 @@ function PixelOverlay({ color }: { color: string }) {
   );
 }
 
-export function PixelButton({
-  children,
-  color,
-  variant = "primary",
-  className,
-  ...rest
-}: Props) {
+/**
+ * Ref is forwarded so callers can focus the button — the unsaved-changes
+ * dialog focuses its safe option on open.
+ */
+export const PixelButton = forwardRef<
+  HTMLButtonElement | HTMLAnchorElement,
+  Props
+>(function PixelButton({ children, color, variant = "primary", className, ...rest }, ref) {
   const preset = VARIANT_PIXELS[variant];
   const classes = cn("pixel-btn", VARIANTS[variant], className);
   const inner = (
@@ -144,7 +145,12 @@ export function PixelButton({
   if ("href" in rest && rest.href) {
     const { href, ...linkProps } = rest as { href: string } & Record<string, unknown>;
     return (
-      <Link href={href} {...shared} {...linkProps}>
+      <Link
+        href={href}
+        ref={ref as React.Ref<HTMLAnchorElement>}
+        {...shared}
+        {...linkProps}
+      >
         {inner}
       </Link>
     );
@@ -152,12 +158,13 @@ export function PixelButton({
 
   return (
     <button
+      ref={ref as React.Ref<HTMLButtonElement>}
       {...shared}
       {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)}
     >
       {inner}
     </button>
   );
-}
+});
 
 export default PixelButton;

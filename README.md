@@ -131,6 +131,32 @@ is the heavy dark border and the corner notch, which survive any colour choice
 and colour-blindness. The picker is palette-only: a free-form colour field
 would let someone choose the white of an empty square and vanish.
 
+### Drawing is a draft; nothing is charged until you place it
+
+Painting builds a local draft (`components/grid/useDraft.ts`) and costs
+nothing. `POST /api/blocks/commit` is the confirmation, and it is
+all-or-nothing on purpose: a drawing that half-applied because the balance ran
+out partway, or because someone took one square mid-commit, would be worse
+than one that cleanly failed. Every row in the set is locked in one ordered
+pass — consistent ordering is what stops two overlapping commits deadlocking.
+
+The client sends `expectedTotal`; if prices moved while you were drawing the
+commit is refused rather than quietly charging more.
+
+The draft lives in state, not a ref — the cost summary, the buttons and the
+canvas all render from it, and a ref read during render is exactly the thing
+that silently fails to update. Undo steps back by *stroke*, because undoing a
+40-square drag one cell at a time would be unusable.
+
+Squares carry their own colour, so one player can paint many colours.
+Repainting a square you already own is free and does **not** bump `claims` —
+charging for it would make drawing prohibitive, and letting it raise the price
+would let owners inflate their own defences for nothing.
+
+Leaving with an unplaced draft is guarded twice: `beforeunload` for tab close
+and reload, and a click interceptor for in-app links, which bypass
+`beforeunload` entirely.
+
 ### Squares get more expensive every time they change hands
 
 `blocks.claims` counts how many times a square has been taken; the price to

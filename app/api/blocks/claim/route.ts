@@ -10,6 +10,7 @@ import {
   GRID_COLS,
   GRID_ROWS,
   MAX_BLOCK_PRICE,
+  OWNER_COLORS,
   priceFor,
   channelForBlock,
   colorForUserId,
@@ -27,6 +28,11 @@ const Body = z.object({
    * number on screen can be stale by the time the click lands.
    */
   expectedPrice: z.number().int().min(1).max(MAX_BLOCK_PRICE).optional(),
+  /**
+   * Colour to paint the square. Palette-only — a free-form value would let
+   * someone pick the white of an empty square and vanish off the board.
+   */
+  color: z.enum(OWNER_COLORS as unknown as [string, ...string[]]).optional(),
 });
 
 /** Postgres unique-violation. Means another claim landed first. */
@@ -50,7 +56,7 @@ export async function POST(req: Request) {
     if (!parsed.success) {
       throw new GameError("BAD_REQUEST", "Invalid block coordinates.");
     }
-    const { x, y, expectedPrice } = parsed.data;
+    const { x, y, expectedPrice, color: requestedColor } = parsed.data;
 
     const result = await db.transaction(async (tx) => {
       // Lock the block row if it exists. Re-reading inside the transaction is
@@ -60,6 +66,7 @@ export async function POST(req: Request) {
           id: blocks.id,
           ownerId: blocks.ownerId,
           claims: blocks.claims,
+          color: blocks.color,
         })
         .from(blocks)
         .where(and(eq(blocks.x, x), eq(blocks.y, y)))
@@ -69,8 +76,29 @@ export async function POST(req: Request) {
       if (existing.length > 0) {
         const block = existing[0];
 
+        // Already yours: repaint rather than refuse. Free, and it doesn't
+        // touch `claims` — charging someone to recolour their own square
+        // would make drawing with them prohibitive, and letting a repaint
+        // bump the price would let owners inflate their own defences.
         if (block.ownerId === userId) {
-          throw new GameError("ALREADY_YOURS", "You already own this block.");
+          if (!requestedColor || requestedColor === block.color) {
+            throw new GameError(
+              "ALREADY_YOURS",
+              "You already own this square.",
+            );
+          }
+          await tx
+            .update(blocks)
+            .set({ color: requestedColor, updatedAt: new Date() })
+            .where(eq(blocks.id, block.id));
+          return {
+            cost: 0,
+            balance: null,
+            outbid: false,
+            repainted: true,
+            color: requestedColor,
+            nextPrice: priceFor(block.claims),
+          };
         }
 
         // Price comes from the row we just locked, never from the client and
@@ -96,6 +124,7 @@ export async function POST(req: Request) {
           .update(blocks)
           .set({
             ownerId: userId,
+            color: requestedColor ?? null,
             claims: block.claims + 1,
             updatedAt: new Date(),
           })
@@ -105,6 +134,8 @@ export async function POST(req: Request) {
           cost,
           balance,
           outbid: block.ownerId !== null,
+          repainted: false,
+          color: requestedColor ?? null,
           nextPrice: priceFor(block.claims + 1),
         };
       }
@@ -114,7 +145,7 @@ export async function POST(req: Request) {
       // report the race honestly rather than silently doing nothing.
       const inserted = await tx
         .insert(blocks)
-        .values({ x, y, ownerId: userId, claims: 1 })
+        .values({ x, y, ownerId: userId, color: requestedColor ?? null, claims: 1 })
         .onConflictDoNothing({ target: [blocks.x, blocks.y] })
         .returning({ id: blocks.id });
 
@@ -143,20 +174,30 @@ export async function POST(req: Request) {
         String(inserted[0].id),
       );
 
-      return { cost, balance, outbid: false, nextPrice: priceFor(1) };
+      return {
+        cost,
+        balance,
+        outbid: false,
+        repainted: false,
+        color: requestedColor ?? null,
+        nextPrice: priceFor(1),
+      };
     });
 
-    // Assign a stable colour on first claim.
-    let color = colorForUserId(userId);
-    const [me] = await db
-      .select({ color: users.color })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
-    if (me?.color) {
-      color = me.color;
-    } else {
-      await db.update(users).set({ color }).where(eq(users.id, userId));
+    // The square's own colour wins; the owner's colour is the fallback for
+    // squares claimed without one.
+    let color = result.color ?? colorForUserId(userId);
+    if (!result.color) {
+      const [me] = await db
+        .select({ color: users.color })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (me?.color) {
+        color = me.color;
+      } else {
+        await db.update(users).set({ color }).where(eq(users.id, userId));
+      }
     }
 
     // Commit first, then broadcast — never broadcast a claim that rolled back.
@@ -174,6 +215,8 @@ export async function POST(req: Request) {
       y,
       cost: result.cost,
       outbid: result.outbid,
+      repainted: result.repainted,
+      // null on a repaint — nothing was spent, so the client keeps what it has.
       balance: result.balance,
       nextPrice: result.nextPrice,
       color,

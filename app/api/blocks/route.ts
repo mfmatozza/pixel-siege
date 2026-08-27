@@ -53,7 +53,8 @@ export async function GET(req: Request) {
       y: blocks.y,
       ownerId: blocks.ownerId,
       claims: blocks.claims,
-      color: users.color,
+      blockColor: blocks.color,
+      ownerColor: users.color,
     })
     .from(blocks)
     .leftJoin(users, eq(blocks.ownerId, users.id))
@@ -72,7 +73,9 @@ export async function GET(req: Request) {
       x: r.x,
       y: r.y,
       o: r.ownerId,
-      c: r.color ?? colorForUserId(r.ownerId ?? ""),
+      // The square's own colour wins; the owner's is the fallback for squares
+      // claimed before per-square colour existed.
+      c: r.blockColor ?? r.ownerColor ?? colorForUserId(r.ownerId ?? ""),
       // What it costs to take this square next.
       p: priceFor(r.claims),
     })),

@@ -90,6 +90,12 @@ export const blocks = pgTable(
       onDelete: "set null",
     }),
     /**
+     * The square's own colour, stamped when it was claimed or repainted, so a
+     * player can paint different squares different colours. Null falls back to
+     * the owner's colour (rows that predate per-square colour).
+     */
+    color: text("color"),
+    /**
      * How many times this square has been taken. The price to take it next is
      * `claims + 1` (see priceFor), so the count *is* the price ladder — never
      * store the price itself, or the two can drift.

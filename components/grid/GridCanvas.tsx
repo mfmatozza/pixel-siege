@@ -6,7 +6,6 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
-  useState,
 } from "react";
 import {
   GRID_COLS,
@@ -15,7 +14,7 @@ import {
   CELL,
   priceFor,
 } from "@/lib/game/constants";
-import { useGridData, keyOf, type Bounds } from "./useGridData";
+import { keyOf, type Bounds, type GridData } from "./useGridData";
 
 const WORLD_W = GRID_COLS * CELL;
 const WORLD_H = GRID_ROWS * CELL;
@@ -27,20 +26,9 @@ const COLORS = {
   gold: "#f0b429",
   goldStroke: "#a86e11",
   mineStroke: "#1c1917",
+  draftStroke: "#1c1917",
   hover: "#1f2933",
 };
-
-export type ClaimResult =
-  | {
-      ok: true;
-      x: number;
-      y: number;
-      cost: number;
-      outbid: boolean;
-      balance: number;
-      nextPrice: number;
-    }
-  | { ok: false; code: string; message: string };
 
 export type Viewport = { x: number; y: number; w: number; h: number };
 
@@ -50,14 +38,25 @@ export type GridHandle = {
   jumpTo: (x: number, y: number) => void;
 };
 
+export type Tool = "paint" | "erase" | "pan";
+
 type Props = {
   me: string | null;
-  /** The player's chosen colour — their own squares are drawn in it. */
-  myColor: string;
-  onClaim: (x: number, y: number, expectedPrice: number) => Promise<ClaimResult>;
+  tool: Tool;
+  /** Uncommitted squares, drawn as pending on top of the board. */
+  draft: ReadonlyMap<string, { x: number; y: number; color: string }>;
+  onPaint: (x: number, y: number) => void;
+  onErase: (x: number, y: number) => void;
+  onStrokeStart: () => void;
+  onStrokeEnd: () => void;
   onSelect?: (info: BlockInfo | null) => void;
   /** Fires as the camera moves, in block coordinates. */
   onViewport?: (v: Viewport) => void;
+  /**
+   * Board state, owned by the parent — the commit flow needs to read and
+   * patch the same map the canvas draws from.
+   */
+  gridData: GridData;
 };
 
 export type BlockInfo = {
@@ -70,7 +69,18 @@ export type BlockInfo = {
 };
 
 const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
-  { me, myColor, onClaim, onSelect, onViewport },
+  {
+    me,
+    tool,
+    draft,
+    onPaint,
+    onErase,
+    onStrokeStart,
+    onStrokeEnd,
+    onSelect,
+    onViewport,
+    gridData,
+  },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -91,14 +101,13 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
     camY: number;
   } | null>(null);
 
-  const grid = useGridData(me);
-  const { blocks, version, requestBounds, syncSubscriptions, setLocal } = grid;
-  const effectiveMe = grid.me ?? me;
+  const { blocks, version, requestBounds, syncSubscriptions } = gridData;
+  const effectiveMe = gridData.me ?? me;
 
-  const [pending, setPending] = useState<string | null>(null);
-  const [flash, setFlash] = useState<{ text: string; tone: "ok" | "err" } | null>(
-    null,
-  );
+  // Tracks the cell the current drag has already touched, so a single stroke
+  // doesn't re-apply to the same square on every pointermove.
+  const strokeCellRef = useRef<string | null>(null);
+  const paintingRef = useRef(false);
 
   const markDirty = () => {
     dirtyRef.current = true;
@@ -194,11 +203,11 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
           ctx.strokeRect(sx + 0.5, sy + 0.5, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
           ctx.setLineDash([]);
         } else if (owned.o === effectiveMe) {
-          // Yours: your own colour — otherwise picking a colour would be
-          // pointless, since you'd never see it. The heavy dark border and
-          // the corner notch are what mark it as yours, so the distinction
-          // survives whatever colour you choose (and colour-blindness).
-          ctx.fillStyle = myColor;
+          // Every square carries its own colour, so a player can paint
+          // different squares differently. The heavy dark border and corner
+          // notch are what mark it as yours — that survives any colour choice
+          // and works without colour vision.
+          ctx.fillStyle = owned.c;
           ctx.fillRect(sx, sy, BLOCK_SIZE, BLOCK_SIZE);
           ctx.strokeStyle = COLORS.mineStroke;
           ctx.lineWidth = 2;
@@ -219,6 +228,19 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
           ctx.strokeRect(sx + 0.5, sy + 0.5, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
         }
 
+        // Pending paint sits on top of whatever is committed, with a dashed
+        // dark outline so it never reads as already-bought.
+        const pending = draft.get(keyOf(gx, gy));
+        if (pending) {
+          ctx.fillStyle = pending.color;
+          ctx.fillRect(sx, sy, BLOCK_SIZE, BLOCK_SIZE);
+          ctx.strokeStyle = COLORS.draftStroke;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([3, 2]);
+          ctx.strokeRect(sx + 1, sy + 1, BLOCK_SIZE - 2, BLOCK_SIZE - 2);
+          ctx.setLineDash([]);
+        }
+
         if (hover && hover.x === gx && hover.y === gy) {
           ctx.strokeStyle = COLORS.hover;
           ctx.lineWidth = 2;
@@ -226,7 +248,7 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
         }
       }
     }
-  }, [blocks, effectiveMe, myColor]);
+  }, [blocks, effectiveMe, draft]);
 
   /* ---------------- render loop (only when dirty) ---------------- */
 
@@ -247,7 +269,8 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
   // Redraw whenever the block map changes (fetch or realtime event), or when
   // the player recolours — the loop only paints when something marks it
   // dirty, so a new `myColor` alone would never reach the canvas.
-  useEffect(markDirty, [version, myColor]);
+  // The draft Map is replaced on every edit, so its identity is the signal.
+  useEffect(markDirty, [version, draft]);
 
   /* ---------------- sizing ---------------- */
 
@@ -317,16 +340,40 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
     return () => canvas.removeEventListener("wheel", onWheel);
   }, [afterCameraMove]);
 
+  /** Applies the active tool to a cell, once per cell per stroke. */
+  const applyAt = (clientX: number, clientY: number) => {
+    const b = pointToBlock(clientX, clientY);
+    if (!b) return;
+    const key = keyOf(b.x, b.y);
+    if (strokeCellRef.current === key) return;
+    strokeCellRef.current = key;
+    if (tool === "erase") onErase(b.x, b.y);
+    else onPaint(b.x, b.y);
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    dragRef.current = {
-      active: true,
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      camX: camRef.current.x,
-      camY: camRef.current.y,
-    };
+
+    // Middle mouse, space-drag and the pan tool always pan; otherwise the
+    // left button paints and panning moves to the minimap and arrow keys.
+    const wantsPan = tool === "pan" || e.button === 1 || e.shiftKey;
+
+    if (wantsPan) {
+      dragRef.current = {
+        active: true,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        camX: camRef.current.x,
+        camY: camRef.current.y,
+      };
+      return;
+    }
+
+    paintingRef.current = true;
+    strokeCellRef.current = null;
+    onStrokeStart();
+    applyAt(e.clientX, e.clientY);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -339,6 +386,11 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
       camRef.current.y = drag.camY - dy;
       clampCam();
       afterCameraMove();
+      return;
+    }
+
+    if (paintingRef.current) {
+      applyAt(e.clientX, e.clientY);
       return;
     }
 
@@ -364,53 +416,13 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
     }
   };
 
-  const endDrag = () => {
-    const drag = dragRef.current;
+  const finishPointer = () => {
     dragRef.current = null;
-    return drag;
-  };
-
-  const onPointerUp = async (e: React.PointerEvent) => {
-    const drag = endDrag();
-    if (!drag || drag.moved) return; // it was a pan, not a click
-
-    const b = pointToBlock(e.clientX, e.clientY);
-    if (!b) return;
-
-    const k = keyOf(b.x, b.y);
-    if (pending) return;
-    const quoted = blocks.current.get(k)?.p ?? priceFor(0);
-    setPending(k);
-    const res = await onClaim(b.x, b.y, quoted);
-    setPending(null);
-
-    if (res.ok) {
-      setLocal(b.x, b.y, effectiveMe ?? "me", COLORS.gold, res.nextPrice);
-      // The pointer hasn't moved, so the readout would still advertise the
-      // pre-claim price — refresh it to the new, higher one.
-      onSelect?.({
-        x: b.x,
-        y: b.y,
-        owned: true,
-        mine: true,
-        cost: res.nextPrice,
-      });
-      setFlash({
-        text: res.outbid
-          ? `Taken from its owner for ${res.cost} coins`
-          : `Claimed for ${res.cost} coin`,
-        tone: "ok",
-      });
-    } else {
-      setFlash({ text: res.message, tone: "err" });
-      // A lost race, or a price that moved under us, means our view of that
-      // block is stale — refetch.
-      if (res.code === "BEATEN_TO_IT" || res.code === "PRICE_CHANGED") {
-        const bounds = visibleBounds();
-        requestBounds(bounds);
-      }
+    if (paintingRef.current) {
+      paintingRef.current = false;
+      strokeCellRef.current = null;
+      onStrokeEnd();
     }
-    setTimeout(() => setFlash(null), 2600);
   };
 
   /* ---------------- keyboard panning (accessibility) ---------------- */
@@ -447,23 +459,11 @@ const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
         className="block h-full w-full cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={endDrag}
+        onPointerUp={finishPointer}
+        onPointerCancel={finishPointer}
         onKeyDown={onKeyDown}
       />
 
-      {flash && (
-        <div
-          role="status"
-          className={`pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-medium shadow-lg ring-1 ${
-            flash.tone === "ok"
-              ? "bg-white text-stone-900 ring-amber-300"
-              : "bg-white text-red-700 ring-red-300"
-          }`}
-        >
-          {flash.text}
-        </div>
-      )}
     </div>
   );
 });

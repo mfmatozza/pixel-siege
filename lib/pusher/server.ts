@@ -37,6 +37,32 @@ export type BlockClaimedEvent = {
   price: number;
 };
 
+/**
+ * Batched broadcast for a committed drawing. Pusher caps triggerBatch at 10
+ * events per call, so a 300-square drawing goes out in chunks.
+ */
+export async function publishBlocksClaimed(
+  items: { channel: string; event: BlockClaimedEvent }[],
+) {
+  const pusher = pusherServer();
+  if (!pusher || items.length === 0) return;
+  try {
+    for (let i = 0; i < items.length; i += 10) {
+      await pusher.triggerBatch(
+        items.slice(i, i + 10).map((it) => ({
+          channel: it.channel,
+          name: "block:claimed",
+          data: it.event,
+        })),
+      );
+    }
+  } catch (err) {
+    // The drawing is already committed; other clients pick it up on their
+    // next bounding-box fetch.
+    console.error("pusher batch trigger failed", err);
+  }
+}
+
 export async function publishBlockClaimed(
   channel: string,
   event: BlockClaimedEvent,

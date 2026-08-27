@@ -192,6 +192,14 @@ export function useGridData(meFromServer: string | null) {
     };
   }, []);
 
+  /**
+   * Forget what we've loaded so the next viewport check refetches. Used after
+   * a rejected commit, when our idea of prices is provably stale.
+   */
+  const invalidate = useCallback(() => {
+    loadedRef.current = null;
+  }, []);
+
   /** Optimistic local write, used right after our own successful claim. */
   const setLocal = useCallback(
     (x: number, y: number, owner: string, color: string, price: number) => {
@@ -209,5 +217,8 @@ export function useGridData(meFromServer: string | null) {
     requestBounds,
     syncSubscriptions,
     setLocal,
+    invalidate,
   };
 }
+
+export type GridData = ReturnType<typeof useGridData>;

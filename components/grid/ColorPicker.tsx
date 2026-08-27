@@ -4,8 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { OWNER_COLORS } from "@/lib/game/constants";
 
 /**
- * Palette-only, deliberately. A free-form picker would let someone choose the
- * white of an empty square and make their territory invisible.
+ * The colour the next claim or repaint is painted in — squares carry their own
+ * colour, so this is a brush, not an identity.
+ *
+ * Palette-only, deliberately: a free-form picker would let someone choose the
+ * white of an empty square and paint themselves invisible.
  */
 export default function ColorPicker({
   value,
@@ -70,6 +73,7 @@ export default function ColorPicker({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
+        aria-label="Paint colour"
         aria-haspopup="true"
         className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold transition hover:border-gold-deep hover:bg-gold-soft"
       >
@@ -78,13 +82,13 @@ export default function ColorPicker({
           className="h-4 w-4 rounded-[3px] border-2 border-stone-800"
           style={{ background: value }}
         />
-        My colour
+        Colour
       </button>
 
       {open && (
         <div
           role="group"
-          aria-label="Choose your square colour"
+          aria-label="Choose the colour to paint with"
           className="absolute left-0 top-full z-30 mt-1.5 rounded-xl border border-line bg-surface p-2.5 shadow-lg"
         >
           <div className="grid grid-cols-4 gap-1.5">
@@ -108,8 +112,12 @@ export default function ColorPicker({
               );
             })}
           </div>
+          <p className="mt-2 w-44 text-[0.7rem] leading-snug text-muted">
+            Claims are painted in this. Clicking a square you already own
+            repaints it, free.
+          </p>
           {error && (
-            <p className="mt-2 w-40 text-xs text-red-700">
+            <p className="mt-1.5 w-44 text-xs text-red-700">
               Couldn&apos;t save that. Try again.
             </p>
           )}
