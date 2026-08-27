@@ -72,6 +72,34 @@ will (correctly) report drift — that's the point of it.
 
 ## How the pieces fit
 
+### Routes
+
+`/` is the landing page; the playable grid lives at `/grid`.
+
+### components/ui is the shadcn convention
+
+This isn't a shadcn-CLI project — running `shadcn init` would rewrite
+`globals.css` and the Tailwind config, which is where the light/gold theme
+lives. The useful parts are here manually: `components/ui/` for
+drop-in primitives and `cn()` in `lib/utils.ts`. If you later run the CLI,
+it will find both where it expects them.
+
+Two primitives came in as third-party drop-ins and were reworked rather than
+pasted, for reasons worth knowing before you edit them:
+
+- **`animated-hero-section.tsx`** — the original used `window` sizing and
+  `position: fixed`, which pins it over the whole scrolling page. It now sizes
+  to its container, scales for devicePixelRatio, cancels its animation frame
+  on unmount, pauses when scrolled out of view, and draws a single static
+  frame under `prefers-reduced-motion`.
+- **`pixel-button.tsx`** — the original hardcoded 180×60, built pixels with
+  `innerHTML` + `createElement`, and called `Math.random()` during render
+  (impure, reshuffles mid-hover, mismatches on hydration). It now sizes to its
+  box, renders pixels as React nodes, and derives delays from a per-button
+  seeded hash. Each variant pins its own pixel colour: gold pixels on the gold
+  button are invisible, and a fill that matches the label erases it, so
+  `primary` and `ink` invert their label once the fill lands.
+
 ### The grid is a canvas, not 100,000 DOM nodes
 
 `components/grid/GridCanvas.tsx` draws only the blocks inside the viewport

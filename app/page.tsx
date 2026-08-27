@@ -1,7 +1,21 @@
 import { auth } from "@/auth";
-import GridView from "@/components/grid/GridView";
+import Hero from "@/components/landing/Hero";
+import GridPreview from "@/components/landing/GridPreview";
+import HowItWorks from "@/components/landing/HowItWorks";
+import GameCards from "@/components/landing/GameCards";
+import CtaBanner from "@/components/landing/CtaBanner";
 
 export default async function HomePage() {
   const session = await auth();
-  return <GridView me={session?.user?.id ?? null} />;
+  const signedIn = !!session?.user;
+
+  return (
+    <>
+      <Hero signedIn={signedIn} />
+      <GridPreview />
+      <HowItWorks />
+      <GameCards />
+      <CtaBanner signedIn={signedIn} />
+    </>
+  );
 }

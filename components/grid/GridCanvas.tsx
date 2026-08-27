@@ -368,7 +368,12 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
   };
 
   return (
-    <div ref={wrapRef} className="relative h-full w-full overflow-hidden">
+    // `absolute inset-0`, not `h-full`: a percentage height here can fail to
+    // resolve, and then the wrapper falls back to its content — the canvas —
+    // whose height this component set from an earlier measurement. That
+    // deadlocks the ResizeObserver, and the grid renders short forever.
+    // The parent supplies `relative`.
+    <div ref={wrapRef} className="absolute inset-0 overflow-hidden">
       <canvas
         ref={canvasRef}
         tabIndex={0}

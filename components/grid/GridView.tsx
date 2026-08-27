@@ -81,7 +81,8 @@ export default function GridView({ me }: { me: string | null }) {
         </p>
       </div>
 
-      <div className="min-h-0 flex-1">
+      {/* `relative` is the positioning context GridCanvas's wrapper needs. */}
+      <div className="relative min-h-0 flex-1">
         <GridCanvas me={me} onClaim={onClaim} onSelect={setHover} />
       </div>
     </div>

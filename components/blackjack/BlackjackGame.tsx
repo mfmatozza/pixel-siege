@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import PlayingCard, { type CardData } from "./PlayingCard";
 import BetStepper from "@/components/shell/BetStepper";
+import PixelButton from "@/components/ui/pixel-button";
 import { useBalance } from "@/components/shell/BalanceProvider";
 import { MIN_BET, MAX_BET } from "@/lib/game/constants";
 
@@ -190,23 +191,23 @@ export default function BlackjackGame() {
         {/* Controls */}
         {inHand ? (
           <div className="grid grid-cols-3 gap-3">
-            <button
+            <PixelButton
               type="button"
               disabled={busy}
               onClick={() => send({ action: "hit" })}
-              className="rounded-xl border-2 border-stone-800 bg-surface px-4 py-3 text-sm font-semibold hover:bg-stone-50 disabled:opacity-45"
+              variant="outline"
             >
               Hit
-            </button>
-            <button
+            </PixelButton>
+            <PixelButton
               type="button"
               disabled={busy}
               onClick={() => send({ action: "stand" })}
-              className="rounded-xl border-2 border-stone-800 bg-surface px-4 py-3 text-sm font-semibold hover:bg-stone-50 disabled:opacity-45"
+              variant="outline"
             >
               Stand
-            </button>
-            <button
+            </PixelButton>
+            <PixelButton
               type="button"
               disabled={busy || !round.canDouble || balance < round.bet}
               onClick={() => send({ action: "double" })}
@@ -215,10 +216,10 @@ export default function BlackjackGame() {
                   ? "Double is only available on your first two cards"
                   : undefined
               }
-              className="rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-stone-900 hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+              variant="primary"
             >
               Double
-            </button>
+            </PixelButton>
           </div>
         ) : (
           <div className="flex flex-col gap-4">
@@ -229,17 +230,18 @@ export default function BlackjackGame() {
               min={MIN_BET}
               max={MAX_BET}
             />
-            <button
+            <PixelButton
               type="button"
               disabled={!canBet || busy}
               onClick={() => {
                 setRound(null);
                 send({ action: "start", bet });
               }}
-              className="rounded-xl bg-gold px-6 py-3.5 text-base font-semibold text-stone-900 shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+              variant="primary"
+              className="w-full"
             >
               {busy ? "Dealing…" : `Deal for ${bet} coins`}
-            </button>
+            </PixelButton>
             {bet > balance && (
               <p className="text-center text-sm text-red-700">
                 Not enough coins — you have {balance}.

@@ -6,6 +6,7 @@ import CoinFace from "./PixelCoin";
 import { useBalance } from "@/components/shell/BalanceProvider";
 import { MIN_BET, MAX_BET, COINFLIP_MULTIPLIER } from "@/lib/game/constants";
 import BetStepper from "@/components/shell/BetStepper";
+import PixelButton from "@/components/ui/pixel-button";
 
 type Side = "heads" | "tails";
 
@@ -235,14 +236,15 @@ export default function CoinFlipGame() {
             max={MAX_BET}
           />
 
-          <button
+          <PixelButton
             type="button"
             onClick={toss}
             disabled={!canBet || busy}
-            className="rounded-xl bg-gold px-6 py-3.5 text-base font-semibold text-stone-900 shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+            variant="primary"
+            className="w-full"
           >
             {busy ? "Flipping…" : `Flip for ${bet} coins`}
-          </button>
+          </PixelButton>
 
           {bet > balance && (
             <p className="text-center text-sm text-red-700">

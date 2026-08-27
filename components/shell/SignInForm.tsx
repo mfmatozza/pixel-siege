@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import CoinFace from "@/components/coinflip/PixelCoin";
+import PixelButton from "@/components/ui/pixel-button";
 import { MIN_PASSWORD_LENGTH, MAX_FAILED_ATTEMPTS, LOCKOUT_MINUTES } from "@/lib/auth/policy";
 
 type Mode = "signin" | "register";
@@ -131,11 +132,7 @@ export default function SignInForm() {
           )}
         </div>
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="h-11 rounded-lg bg-gold font-semibold text-stone-900 transition hover:brightness-105 disabled:opacity-50"
-        >
+        <PixelButton type="submit" disabled={busy} variant="primary" className="w-full">
           {busy
             ? registering
               ? "Creating account…"
@@ -143,7 +140,7 @@ export default function SignInForm() {
             : registering
               ? "Create account"
               : "Sign in"}
-        </button>
+        </PixelButton>
 
         {error && (
           <p role="alert" className="text-sm text-red-700">

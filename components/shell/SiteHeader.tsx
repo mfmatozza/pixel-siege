@@ -7,9 +7,10 @@ import { useState } from "react";
 import { useBalance } from "./BalanceProvider";
 import CoinFace from "@/components/coinflip/PixelCoin";
 import BuyCoinsDialog from "./BuyCoinsDialog";
+import PixelButton from "@/components/ui/pixel-button";
 
 const NAV = [
-  { href: "/", label: "Grid" },
+  { href: "/grid", label: "Grid" },
   { href: "/coinflip", label: "Coin Flip" },
   { href: "/blackjack", label: "Blackjack" },
 ];
@@ -72,13 +73,14 @@ export default function SiteHeader() {
                     {balance.toLocaleString()}
                   </span>
                 </div>
-                <button
+                <PixelButton
                   type="button"
                   onClick={() => setBuyOpen(true)}
-                  className="whitespace-nowrap rounded-lg bg-gold px-3 py-1.5 text-sm font-semibold text-stone-900 hover:brightness-105"
+                  variant="primary"
+                  className="!px-3 !py-1.5 !text-xs"
                 >
                   Buy<span className="hidden sm:inline"> coins</span>
-                </button>
+                </PixelButton>
                 <button
                   type="button"
                   onClick={() => signOut()}
@@ -88,12 +90,13 @@ export default function SiteHeader() {
                 </button>
               </>
             ) : (
-              <Link
+              <PixelButton
                 href="/signin"
-                className="whitespace-nowrap rounded-lg bg-gold px-4 py-1.5 text-sm font-semibold text-stone-900 hover:brightness-105"
+                variant="primary"
+                className="!px-4 !py-1.5 !text-xs"
               >
                 Sign in
-              </Link>
+              </PixelButton>
             )}
           </div>
         </div>

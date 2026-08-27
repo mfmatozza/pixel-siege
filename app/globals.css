@@ -28,9 +28,17 @@
   --font-mono: var(--font-geist-mono);
 }
 
-html,
-body {
+html {
   height: 100%;
+}
+
+/*
+ * min-height, not height: the grid page wants to fill the viewport exactly,
+ * but the landing page is several screens tall and `height: 100%` clips it —
+ * the document stops scrolling partway and the last section is unreachable.
+ */
+body {
+  min-height: 100%;
 }
 
 body {
@@ -44,6 +52,113 @@ body {
 .pixelated {
   image-rendering: pixelated;
   shape-rendering: crispEdges;
+}
+
+/* ---------------------------------------------------------------- */
+/* Pixel-dissolve button (components/ui/pixel-button.tsx)            */
+/* ---------------------------------------------------------------- */
+
+.pixel-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem 1.75rem;
+  border-width: 2px;
+  border-style: solid;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.875rem;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    box-shadow 0.3s ease,
+    transform 0.15s ease;
+}
+
+.pixel-btn:hover {
+  box-shadow: 0 6px 18px rgba(28, 25, 23, 0.18);
+}
+
+.pixel-btn:active {
+  transform: translateY(1px);
+}
+
+.pixel-btn:focus-visible {
+  outline: 3px solid var(--gold-deep);
+  outline-offset: 2px;
+}
+
+.pixel-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pixel-label {
+  position: relative;
+  z-index: 2;
+  transition: color 0.35s ease 0.15s;
+}
+
+/* Variants whose fill would swallow their own label flip it once the pixels
+   land: ink fills gold (needs dark text), primary fills ink (needs light). */
+.pixel-btn[data-invert="true"]:hover .pixel-label,
+.pixel-btn[data-invert="true"]:focus-visible .pixel-label {
+  color: var(--pixel-label-hover);
+}
+
+.pixel-btn[data-variant="primary"] {
+  --pixel-label-hover: #ffffff;
+}
+
+.pixel-btn[data-variant="ink"] {
+  --pixel-label-hover: #1c1917;
+}
+
+.pixel-container {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pixel {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  border: 1px solid rgba(28, 25, 23, 0.18);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.pixel-btn:hover .pixel,
+.pixel-btn:focus-visible .pixel {
+  opacity: 1;
+}
+
+/* A dissolve that never resolves is just noise for anyone who asked for
+   less motion — the button still reads as hoverable via its shadow. */
+@media (prefers-reduced-motion: reduce) {
+  .pixel {
+    display: none;
+  }
+}
+
+/* Faint grid, echoing the game board. Sits behind landing sections. */
+.grid-background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(28, 25, 23, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 25, 23, 0.06) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(ellipse at center, black 40%, transparent 78%);
 }
 
 @media (prefers-reduced-motion: reduce) {
