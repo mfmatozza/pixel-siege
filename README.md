@@ -61,7 +61,13 @@ email entirely. It is not registered when `NODE_ENV=production`.
 | `npm run db:grant <email> <n>` | Credit coins **through the ledger**            |
 | `npm run db:reconcile` | Assert every balance equals the sum of its ledger rows |
 | `npm run check:webhook`| Assert purchase credits survive a Polar retry          |
+| `npm run check:blackjack` | Rule and payout checks for the blackjack engine     |
 | `npm run typecheck`    | `tsc --noEmit`                                         |
+| `npm run check`        | All of the above — typecheck, lint, both engines, reconcile |
+
+`npm run check` includes `db:reconcile`, so it audits whatever database
+`DATABASE_URL` points at. If you've been poking at balances with raw SQL it
+will (correctly) report drift — that's the point of it.
 
 ## How the pieces fit
 

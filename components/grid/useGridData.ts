@@ -54,6 +54,10 @@ export function useGridData(meFromServer: string | null) {
   const inflightRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const subsRef = useRef<Set<string>>(new Set());
+  // Non-null only while a bbox fetch is in flight; see fetchBounds.
+  const liveBufferRef = useRef<
+    { x: number; y: number; block: OwnedBlock }[] | null
+  >(null);
 
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -67,6 +71,12 @@ export function useGridData(meFromServer: string | null) {
       inflightRef.current?.abort();
       const ac = new AbortController();
       inflightRef.current = ac;
+
+      // Realtime events that land while this request is in flight describe a
+      // world *newer* than the response we're about to merge, so collect them
+      // and re-apply after the merge instead of letting it clobber them.
+      const buffered: { x: number; y: number; block: OwnedBlock }[] = [];
+      liveBufferRef.current = buffered;
 
       try {
         const res = await fetch(
@@ -95,12 +105,17 @@ export function useGridData(meFromServer: string | null) {
         for (const b of data.blocks) {
           blocksRef.current.set(keyOf(b.x, b.y), { o: b.o, c: b.c });
         }
+        for (const e of buffered) {
+          blocksRef.current.set(keyOf(e.x, e.y), e.block);
+        }
 
         loadedRef.current = target;
         if (data.me) setMe(data.me);
         bump();
       } catch {
         // aborted or offline — the next pan retries
+      } finally {
+        if (liveBufferRef.current === buffered) liveBufferRef.current = null;
       }
     },
     [bump],
@@ -147,10 +162,9 @@ export function useGridData(meFromServer: string | null) {
         ch.bind(
           "block:claimed",
           (e: { x: number; y: number; ownerId: string; color: string }) => {
-            blocksRef.current.set(keyOf(e.x, e.y), {
-              o: e.ownerId,
-              c: e.color,
-            });
+            const block: OwnedBlock = { o: e.ownerId, c: e.color };
+            blocksRef.current.set(keyOf(e.x, e.y), block);
+            liveBufferRef.current?.push({ x: e.x, y: e.y, block });
             bump();
           },
         );

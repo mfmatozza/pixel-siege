@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint app components lib scripts auth.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
@@ -14,7 +14,9 @@
     "db:grant": "tsx scripts/grant.mts",
     "typecheck": "tsc --noEmit",
     "check:webhook": "tsx scripts/check-webhook-idempotency.mts",
-    "db:seed": "tsx scripts/seed.mts"
+    "db:seed": "tsx scripts/seed.mts",
+    "check:blackjack": "tsx scripts/check-blackjack-rules.mts",
+    "check": "npm run typecheck && npm run lint && npm run check:blackjack && npm run check:webhook && npm run db:reconcile"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
