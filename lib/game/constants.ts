@@ -103,6 +103,14 @@ export const BUNDLES: Bundle[] = [
   },
 ];
 
+/**
+ * Minimap resolution: blocks per minimap cell. 8 gives a 50 × 32 grid, which
+ * is small enough to send whole and big enough to show where the action is.
+ */
+export const MINIMAP_BUCKET = 8;
+export const MINIMAP_COLS = Math.ceil(GRID_COLS / MINIMAP_BUCKET);
+export const MINIMAP_ROWS = Math.ceil(GRID_ROWS / MINIMAP_BUCKET);
+
 /** Palette assigned to owners, deterministic from user id. */
 export const OWNER_COLORS = [
   "#e05252",

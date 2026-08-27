@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import {
   GRID_COLS,
   GRID_ROWS,
@@ -19,6 +26,7 @@ const COLORS = {
   emptyStroke: "#d8d8d2",
   gold: "#f0b429",
   goldStroke: "#a86e11",
+  mineStroke: "#1c1917",
   hover: "#1f2933",
 };
 
@@ -34,10 +42,22 @@ export type ClaimResult =
     }
   | { ok: false; code: string; message: string };
 
+export type Viewport = { x: number; y: number; w: number; h: number };
+
+/** Imperative camera control, for the minimap and the "my squares" jump. */
+export type GridHandle = {
+  /** Centre the view on these block coordinates. */
+  jumpTo: (x: number, y: number) => void;
+};
+
 type Props = {
   me: string | null;
+  /** The player's chosen colour — their own squares are drawn in it. */
+  myColor: string;
   onClaim: (x: number, y: number, expectedPrice: number) => Promise<ClaimResult>;
   onSelect?: (info: BlockInfo | null) => void;
+  /** Fires as the camera moves, in block coordinates. */
+  onViewport?: (v: Viewport) => void;
 };
 
 export type BlockInfo = {
@@ -49,7 +69,10 @@ export type BlockInfo = {
   mine: boolean;
 };
 
-export default function GridCanvas({ me, onClaim, onSelect }: Props) {
+const GridCanvas = forwardRef<GridHandle, Props>(function GridCanvas(
+  { me, myColor, onClaim, onSelect, onViewport },
+  ref,
+) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -99,7 +122,29 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
     const b = visibleBounds();
     requestBounds(b);
     syncSubscriptions(b);
-  }, [visibleBounds, requestBounds, syncSubscriptions]);
+    onViewport?.({
+      x: b.xMin,
+      y: b.yMin,
+      w: b.xMax - b.xMin + 1,
+      h: b.yMax - b.yMin + 1,
+    });
+  }, [visibleBounds, requestBounds, syncSubscriptions, onViewport]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      jumpTo(bx: number, by: number) {
+        const { w, h } = sizeRef.current;
+        camRef.current = {
+          x: bx * CELL - w / 2,
+          y: by * CELL - h / 2,
+        };
+        clampCam();
+        afterCameraMove();
+      },
+    }),
+    [afterCameraMove],
+  );
 
   const clampCam = () => {
     const { w, h } = sizeRef.current;
@@ -149,14 +194,16 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
           ctx.strokeRect(sx + 0.5, sy + 0.5, BLOCK_SIZE - 1, BLOCK_SIZE - 1);
           ctx.setLineDash([]);
         } else if (owned.o === effectiveMe) {
-          // Yours: gold fill, solid dark border, plus a filled corner notch so
-          // it's distinguishable without relying on colour.
-          ctx.fillStyle = COLORS.gold;
+          // Yours: your own colour — otherwise picking a colour would be
+          // pointless, since you'd never see it. The heavy dark border and
+          // the corner notch are what mark it as yours, so the distinction
+          // survives whatever colour you choose (and colour-blindness).
+          ctx.fillStyle = myColor;
           ctx.fillRect(sx, sy, BLOCK_SIZE, BLOCK_SIZE);
-          ctx.strokeStyle = COLORS.goldStroke;
+          ctx.strokeStyle = COLORS.mineStroke;
           ctx.lineWidth = 2;
           ctx.strokeRect(sx + 1, sy + 1, BLOCK_SIZE - 2, BLOCK_SIZE - 2);
-          ctx.fillStyle = COLORS.goldStroke;
+          ctx.fillStyle = COLORS.mineStroke;
           ctx.beginPath();
           ctx.moveTo(sx + BLOCK_SIZE - 7, sy + BLOCK_SIZE - 2);
           ctx.lineTo(sx + BLOCK_SIZE - 2, sy + BLOCK_SIZE - 2);
@@ -179,7 +226,7 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
         }
       }
     }
-  }, [blocks, effectiveMe]);
+  }, [blocks, effectiveMe, myColor]);
 
   /* ---------------- render loop (only when dirty) ---------------- */
 
@@ -197,8 +244,10 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
     };
   }, [draw]);
 
-  // Redraw whenever the block map changes (fetch or realtime event).
-  useEffect(markDirty, [version]);
+  // Redraw whenever the block map changes (fetch or realtime event), or when
+  // the player recolours — the loop only paints when something marks it
+  // dirty, so a new `myColor` alone would never reach the canvas.
+  useEffect(markDirty, [version, myColor]);
 
   /* ---------------- sizing ---------------- */
 
@@ -417,4 +466,6 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
       )}
     </div>
   );
-}
+});
+
+export default GridCanvas;

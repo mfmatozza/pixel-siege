@@ -114,6 +114,23 @@ claimed, so an absent `(x, y)` is an empty block. A fresh region therefore
 costs almost nothing to fetch, and `GET /api/blocks` returns only the claimed
 blocks inside a bounding box (span capped at 200 per axis).
 
+### Finding your way around a 100,000-square board
+
+The minimap (`components/grid/Minimap.tsx`) can't be fed raw blocks — that's
+megabytes once the board fills. `GET /api/blocks/overview` buckets them
+server-side into 8×8 cells (50 × 32 of them), each carrying a count, the most
+common owner colour, and how many are yours. Cell opacity tracks density, so
+the map shows where the board is actually contested. Click or drag it to jump.
+
+"Go to my squares" cycles through your own, most recent first, via an
+imperative `jumpTo` on the canvas.
+
+Your squares render in **your** colour, not a fixed gold — otherwise picking a
+colour would be pointless, since you'd never see it. What marks them as yours
+is the heavy dark border and the corner notch, which survive any colour choice
+and colour-blindness. The picker is palette-only: a free-form colour field
+would let someone choose the white of an empty square and vanish.
+
 ### Squares get more expensive every time they change hands
 
 `blocks.claims` counts how many times a square has been taken; the price to

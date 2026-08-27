@@ -15,7 +15,12 @@ const LOCKED_MESSAGE =
 export default function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") ?? "/";
+  /**
+   * Signing in returns you where you came from; registering always lands on
+   * the board — a brand new account has nothing to read on the landing page
+   * and everything to do on the grid.
+   */
+  const requestedNext = params.get("next");
 
   const [mode, setMode] = useState<Mode>("signin");
   const [email, setEmail] = useState("");
@@ -25,8 +30,8 @@ export default function SignInForm() {
     params.get("code") === "locked" ? LOCKED_MESSAGE : null,
   );
 
-  const finish = () => {
-    router.replace(next);
+  const finish = (mode: Mode) => {
+    router.replace(mode === "register" ? "/grid" : (requestedNext ?? "/grid"));
     router.refresh();
   };
 
@@ -65,7 +70,7 @@ export default function SignInForm() {
         return;
       }
 
-      finish();
+      finish(mode);
     } catch {
       setError("Something went wrong. Try again.");
     } finally {
