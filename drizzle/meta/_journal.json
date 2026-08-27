@@ -8,6 +8,13 @@
       "when": 1787834998007,
       "tag": "0000_faulty_hellion",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1787837978219,
+      "tag": "0001_puzzling_sabretooth",
+      "breakpoints": true
     }
   ]
 }

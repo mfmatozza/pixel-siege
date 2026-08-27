@@ -1,61 +1,13 @@
-import NextAuth from "next-auth";
-import Resend from "next-auth/providers/resend";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import {
-  users,
-  accounts,
-  sessions,
-  verificationTokens,
-} from "@/lib/db/schema";
-import { colorForUserId } from "@/lib/game/constants";
+import { users, accounts, sessions, verificationTokens } from "@/lib/db/schema";
+import { signInWithPassword } from "@/lib/auth/credentials";
 
-const isProd = process.env.NODE_ENV === "production";
-
-/**
- * Magic-link email is the real provider. The credentials provider below is
- * dev-only: it lets you sign in as any address without an email service
- * configured. It is not registered in production.
- */
-const providers = [
-  Resend({
-    apiKey: process.env.AUTH_RESEND_KEY,
-    from: process.env.EMAIL_FROM ?? "login@example.com",
-  }),
-];
-
-if (!isProd) {
-  providers.push(
-    Credentials({
-      id: "dev",
-      name: "Dev login",
-      credentials: { email: { label: "Email", type: "email" } },
-      async authorize(creds) {
-        const email = String(creds?.email ?? "").trim().toLowerCase();
-        if (!email) return null;
-
-        const existing = await db.query.users.findFirst({
-          where: eq(users.email, email),
-        });
-        if (existing) return existing;
-
-        const id = crypto.randomUUID();
-        const [created] = await db
-          .insert(users)
-          .values({
-            id,
-            email,
-            emailVerified: new Date(),
-            color: colorForUserId(id),
-          })
-          .returning();
-        return created;
-      },
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    }) as any,
-  );
+/** Lands as `?code=locked` on the sign-in page so the UI can explain itself. */
+class AccountLocked extends CredentialsSignin {
+  code = "locked";
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
@@ -65,10 +17,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     sessionsTable: sessions,
     verificationTokensTable: verificationTokens,
   }),
-  providers,
-  // The dev credentials provider requires JWT sessions; keeping JWT for both
-  // means one code path, and API routes only ever need the user id.
-  session: { strategy: "jwt" },
+  providers: [
+    Credentials({
+      id: "password",
+      name: "Email and password",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(creds) {
+        const result = await signInWithPassword(creds?.email, creds?.password);
+        if (result.ok) {
+          return { id: result.user.id, email: result.user.email };
+        }
+        // Surfacing "locked" does tell someone the address is registered —
+        // but only after they've burned MAX_FAILED_ATTEMPTS and locked the
+        // account, and the alternative leaves a locked-out user staring at
+        // "wrong password" for 15 minutes with no explanation.
+        if (result.reason === "locked") throw new AccountLocked();
+        return null;
+      },
+    }),
+  ],
+  // Credentials providers require JWT sessions — the adapter is still used for
+  // the user/account tables, just not for session storage.
+  session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
   pages: { signIn: "/signin" },
   callbacks: {
     async jwt({ token, user }) {

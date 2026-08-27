@@ -25,6 +25,12 @@ export const users = pgTable("users", {
   email: text("email").unique(),
   emailVerified: timestamp("emailVerified", { mode: "date" }),
   image: text("image"),
+  // scrypt hash, `scrypt$N$r$p$salt$hash`. Null for accounts that predate
+  // password auth or were created by an OAuth provider.
+  passwordHash: text("password_hash"),
+  // Brute-force throttle. Reset to 0/null on a successful sign-in.
+  failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until"),
   // Game state. Cached total — always reconcilable by summing `ledger`.
   goldBalance: integer("gold_balance").notNull().default(0),
   // Stable per-user block colour, assigned on first claim.

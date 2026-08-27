@@ -19,7 +19,7 @@ withdrawal, payout, or coin-transfer feature.
 | Hosting    | Vercel                                            |
 | Database   | Vercel Postgres (Neon) via Drizzle ORM            |
 | Realtime   | Pusher Channels, sharded by grid chunk            |
-| Auth       | Auth.js (NextAuth v5), email magic link           |
+| Auth       | Auth.js (NextAuth v5), email + password           |
 | Payments   | Polar (merchant of record)                        |
 | Animation  | Framer Motion (UI), GSAP (coin-flip arc)          |
 
@@ -48,8 +48,8 @@ gracefully. Without Pusher you simply don't see other players' claims live;
 without Polar the buy-coins links won't resolve. Use `npm run db:grant` to
 give yourself coins instead.
 
-In development the sign-in page also offers a **dev sign-in** that skips
-email entirely. It is not registered when `NODE_ENV=production`.
+No mail service is needed: sign-in is email + password, so you can register
+an account on `/signin` and start playing immediately.
 
 ## Scripts
 
@@ -62,6 +62,7 @@ email entirely. It is not registered when `NODE_ENV=production`.
 | `npm run db:reconcile` | Assert every balance equals the sum of its ledger rows |
 | `npm run check:webhook`| Assert purchase credits survive a Polar retry          |
 | `npm run check:blackjack` | Rule and payout checks for the blackjack engine     |
+| `npm run check:password` | Hashing, enumeration, and lockout checks for sign-in |
 | `npm run typecheck`    | `tsc --noEmit`                                         |
 | `npm run check`        | All of the above — typecheck, lint, both engines, reconcile |
 
@@ -122,6 +123,33 @@ hole card server-side — `publicView()` in `lib/game/blackjack.ts` is the only
 thing the client ever sees, and it withholds both until the round resolves.
 Player actions take a row lock, so a double-tapped Hit can't deal the same
 card twice.
+
+### Sign-in is email + password
+
+Auth.js with a single Credentials provider. Hashing is scrypt from
+`node:crypto` (`lib/auth/password.ts`) rather than bcrypt — no native module
+to fail a serverless build, and it's memory-hard, which is what makes GPU
+cracking expensive. Verification is `timingSafeEqual`, and a malformed stored
+hash returns false instead of throwing.
+
+Two behaviours worth knowing:
+
+- **No email enumeration on sign-in.** An unknown address and a wrong password
+  return the same result, and the unknown-address path still runs a hash so
+  the timing matches.
+- **Accounts lock after 8 consecutive failures**, for 15 minutes, tracked on
+  the user row. The UI *is* told when an account is locked, which does reveal
+  that the address exists — but only to someone who already burned 8 attempts
+  and locked it. The alternative leaves a locked-out player staring at "wrong
+  password" with no explanation.
+
+Policy numbers live in `lib/auth/policy.ts`, which deliberately has no Node
+imports: the sign-in form is a client component, and importing them from
+`password.ts` would pull `node:crypto` into the browser bundle and kill the
+page at module evaluation.
+
+**There is no password reset yet** — that needs a mail service. Until then a
+forgotten password means a lost account.
 
 ### Realtime is sharded
 

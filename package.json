@@ -16,7 +16,8 @@
     "check:webhook": "tsx scripts/check-webhook-idempotency.mts",
     "db:seed": "tsx scripts/seed.mts",
     "check:blackjack": "tsx scripts/check-blackjack-rules.mts",
-    "check": "npm run typecheck && npm run lint && npm run check:blackjack && npm run check:webhook && npm run db:reconcile"
+    "check": "npm run typecheck && npm run lint && npm run check:blackjack && npm run check:password && npm run check:webhook && npm run db:reconcile",
+    "check:password": "tsx scripts/check-password-auth.mts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
@@ -27,7 +28,6 @@
     "gsap": "^3.15.0",
     "next": "16.3.3",
     "next-auth": "^5.0.0-beta.32",
-    "nodemailer": "^8.0.11",
     "postgres": "^3.4.9",
     "pusher": "^5.3.4",
     "pusher-js": "^8.6.0",
