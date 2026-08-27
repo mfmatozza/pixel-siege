@@ -89,6 +89,12 @@ export const blocks = pgTable(
     ownerId: text("owner_id").references(() => users.id, {
       onDelete: "set null",
     }),
+    /**
+     * How many times this square has been taken. The price to take it next is
+     * `claims + 1` (see priceFor), so the count *is* the price ladder — never
+     * store the price itself, or the two can drift.
+     */
+    claims: integer("claims").notNull().default(0),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [

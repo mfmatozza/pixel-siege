@@ -4,6 +4,7 @@ export type GameErrorCode =
   | "INSUFFICIENT_FUNDS"
   | "ALREADY_YOURS"
   | "BEATEN_TO_IT"
+  | "PRICE_CHANGED"
   | "NO_ACTIVE_ROUND"
   | "ROUND_FINISHED"
   | "ILLEGAL_ACTION";

@@ -16,8 +16,9 @@
     "check:webhook": "tsx scripts/check-webhook-idempotency.mts",
     "db:seed": "tsx scripts/seed.mts",
     "check:blackjack": "tsx scripts/check-blackjack-rules.mts",
-    "check": "npm run typecheck && npm run lint && npm run check:blackjack && npm run check:password && npm run check:webhook && npm run db:reconcile",
-    "check:password": "tsx scripts/check-password-auth.mts"
+    "check": "npm run typecheck && npm run lint && npm run check:pricing && npm run check:blackjack && npm run check:password && npm run check:webhook && npm run db:reconcile",
+    "check:password": "tsx scripts/check-password-auth.mts",
+    "check:pricing": "tsx scripts/check-pricing.mts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

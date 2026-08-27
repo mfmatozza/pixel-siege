@@ -33,6 +33,8 @@ export type BlockClaimedEvent = {
   y: number;
   ownerId: string;
   color: string;
+  /** What the square costs to take *next*, after this claim. */
+  price: number;
 };
 
 export async function publishBlockClaimed(

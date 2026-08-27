@@ -6,7 +6,6 @@ import GridCanvas, { type ClaimResult, type BlockInfo } from "./GridCanvas";
 import { useBalance } from "@/components/shell/BalanceProvider";
 import {
   CLAIM_COST,
-  OUTBID_COST,
   TOTAL_BLOCKS,
   GRID_COLS,
   GRID_ROWS,
@@ -17,10 +16,10 @@ type Hover = BlockInfo | null;
 function readout(h: Hover) {
   if (!h) return "drag to pan · click a block to claim";
   const at = `(${h.x}, ${h.y})`;
-  if (h.mine) return `${at} · yours`;
+  if (h.mine) return `${at} · yours · ${h.cost} to take from you`;
   return h.owned
-    ? `${at} · seize for ${OUTBID_COST}`
-    : `${at} · claim for ${CLAIM_COST}`;
+    ? `${at} · seize for ${h.cost}`
+    : `${at} · claim for ${h.cost}`;
 }
 
 export default function GridView({ me }: { me: string | null }) {
@@ -29,7 +28,7 @@ export default function GridView({ me }: { me: string | null }) {
   const [hover, setHover] = useState<Hover>(null);
 
   const onClaim = useCallback(
-    async (x: number, y: number): Promise<ClaimResult> => {
+    async (x: number, y: number, expectedPrice: number): Promise<ClaimResult> => {
       if (!me) {
         router.push("/signin");
         return { ok: false, code: "UNAUTHENTICATED", message: "Sign in to claim blocks." };
@@ -38,7 +37,7 @@ export default function GridView({ me }: { me: string | null }) {
         const res = await fetch("/api/blocks/claim", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ x, y }),
+          body: JSON.stringify({ x, y, expectedPrice }),
         });
         const json = await res.json();
         if (!res.ok) {
@@ -56,6 +55,7 @@ export default function GridView({ me }: { me: string | null }) {
           cost: json.cost,
           outbid: json.outbid,
           balance: json.balance,
+          nextPrice: json.nextPrice,
         };
       } catch {
         return { ok: false, code: "NETWORK", message: "Network error." };
@@ -98,7 +98,7 @@ function Legend() {
       </li>
       <li className="flex shrink-0 items-center gap-1.5">
         <span className="h-3.5 w-3.5 shrink-0 rounded-[2px] border border-black/30 bg-[#3f7fe0]" />
-        Taken · {OUTBID_COST}
+        Taken · price climbs
       </li>
       <li className="flex shrink-0 items-center gap-1.5">
         <span className="relative h-3.5 w-3.5 shrink-0 rounded-[2px] border-2 border-[#a86e11] bg-[#f0b429]">

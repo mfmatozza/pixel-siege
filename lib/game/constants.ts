@@ -29,9 +29,30 @@ export function channelForBlock(x: number, y: number) {
   return chunkChannelName(cx, cy);
 }
 
-/** Economy. Closed-loop: coins are never redeemable for cash. */
-export const CLAIM_COST = 1;
-export const OUTBID_COST = 2;
+/* ------------------------------------------------------------------ */
+/* Economy. Closed-loop: coins are never redeemable for cash.          */
+/* ------------------------------------------------------------------ */
+
+/** What an untouched square costs. */
+export const BASE_PRICE = 1;
+
+/**
+ * Every square gets more expensive each time it changes hands: empty costs 1,
+ * the next owner pays 2, the one after 3, and so on. A square's history is
+ * its price, so contested ground is visibly expensive ground.
+ *
+ * Capped so a long-running feud can't push a square to a number that breaks
+ * the UI or puts it beyond any plausible balance.
+ */
+export const MAX_BLOCK_PRICE = 500;
+
+/** `claims` is how many times the square has already been taken. */
+export function priceFor(claims: number): number {
+  return Math.min(BASE_PRICE + Math.max(0, claims), MAX_BLOCK_PRICE);
+}
+
+/** Cost of an untouched square — the cheapest anything on the board can be. */
+export const CLAIM_COST = BASE_PRICE;
 
 /** Coin flip pays 1.9× on a correct call (rounded). */
 export const COINFLIP_MULTIPLIER = 1.9;

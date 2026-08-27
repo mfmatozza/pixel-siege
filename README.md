@@ -1,8 +1,9 @@
 # Pixel Siege
 
 A live, pay-to-claim pixel territory game. 100,000 blocks on a 400×250 grid.
-Claim an empty block for 1 Gold Coin, or take someone else's for 2 — they lose
-it outright, no refund. Coins are also spendable on two mini-games.
+An untouched square costs 1 Gold Coin. Every time a square changes hands it
+costs a coin more — and the owner who loses it gets nothing back. Coins are
+also spendable on two mini-games.
 
 ## Gold Coins are a closed loop
 
@@ -61,6 +62,7 @@ an account on `/signin` and start playing immediately.
 | `npm run db:grant <email> <n>` | Credit coins **through the ledger**            |
 | `npm run db:reconcile` | Assert every balance equals the sum of its ledger rows |
 | `npm run check:webhook`| Assert purchase credits survive a Polar retry          |
+| `npm run check:pricing` | Price-ladder and bundle checks                        |
 | `npm run check:blackjack` | Rule and payout checks for the blackjack engine     |
 | `npm run check:password` | Hashing, enumeration, and lockout checks for sign-in |
 | `npm run typecheck`    | `tsc --noEmit`                                         |
@@ -112,6 +114,22 @@ claimed, so an absent `(x, y)` is an empty block. A fresh region therefore
 costs almost nothing to fetch, and `GET /api/blocks` returns only the claimed
 blocks inside a bounding box (span capped at 200 per axis).
 
+### Squares get more expensive every time they change hands
+
+`blocks.claims` counts how many times a square has been taken; the price to
+take it next is `claims + 1` (`priceFor` in `lib/game/constants.ts`). Untouched
+is 1, then 2, 3, 4, with no reset — a square's price is its history. It's
+capped at `MAX_BLOCK_PRICE` so a long feud can't produce a number that breaks
+the UI or exceeds any plausible balance.
+
+Store the count, never the price: two sources for the same fact will drift.
+
+Because the ladder makes the on-screen price go stale, the claim route accepts
+an optional `expectedPrice`. When present, the server refuses to charge
+anything else and returns `PRICE_CHANGED` — a square that got dearer between
+render and click fails loudly rather than quietly charging more than the
+player agreed to.
+
 ### Claiming is the part that has to be airtight
 
 `POST /api/blocks/claim` runs in one transaction:
@@ -120,7 +138,9 @@ blocks inside a bounding box (span capped at 200 per axis).
    serialize instead of racing.
 2. Re-reads the current owner **inside** the transaction — never trusting the
    client's idea of who owns it.
-3. Costs 1 if unowned, 2 if owned. Debits, writes the ledger row, reassigns.
+3. Prices it from the `claims` on the row it just locked — never from the
+   client, and never from a read taken outside the transaction. Debits, writes
+   the ledger row, reassigns, increments `claims`.
 4. Commits, *then* publishes to Pusher — a rolled-back claim is never
    broadcast.
 
@@ -131,6 +151,10 @@ An empty block has no row to lock, so the insert relies on the
 The balance check lives in the UPDATE's `WHERE` clause
 (`gold_balance >= amount`), so two concurrent spends can't both pass a
 "do they have enough?" test and overdraw.
+
+The lock is what makes the ladder correct under load: ten simultaneous claims
+on one square pay 1, 2, 3 … 10, each price exactly once, rather than all
+paying the price they saw when they clicked.
 
 ### Every coin movement writes a ledger row
 

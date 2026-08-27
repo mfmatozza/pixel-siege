@@ -1,4 +1,4 @@
-import { CLAIM_COST, OUTBID_COST, TOTAL_BLOCKS } from "@/lib/game/constants";
+import { CLAIM_COST, priceFor, TOTAL_BLOCKS } from "@/lib/game/constants";
 
 /** Small pixel-art glyphs, drawn the same way as the coin: a matrix of rects. */
 function PixelGlyph({
@@ -87,10 +87,16 @@ const STEPS = [
   },
   {
     glyph: SWORDS,
-    title: `Or take someone else's for ${OUTBID_COST}`,
-    body: "Any square already owned can be seized for two coins. The previous owner loses it outright — no refund, no warning. Yours can go the same way.",
+    title: "Anyone can take it off you",
+    body: "There is no defending a square and no refund when you lose one. The only thing protecting it is what the next person has to pay — and that number only goes up.",
   },
 ];
+
+/** The first few rungs of the ladder, for the diagram. */
+const LADDER = [0, 1, 2, 3, 4, 5].map((claims) => ({
+  claims,
+  price: priceFor(claims),
+}));
 
 export default function HowItWorks() {
   return (
@@ -137,6 +143,55 @@ export default function HowItWorks() {
             </li>
           ))}
         </ol>
+
+        {/* The escalating price is the rule that makes the game work, so it
+            gets shown rather than described. */}
+        <div className="mt-12 rounded-2xl border-2 border-gold-deep bg-surface p-6 sm:p-8">
+          <h3 className="text-xl font-semibold tracking-tight">
+            Every square gets dearer each time it changes hands
+          </h3>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+            An untouched square costs one coin. Take it from someone and you
+            pay two. The next person pays three, then four, and so on with no
+            reset. A square&apos;s price is its history — expensive ground is
+            ground people have been fighting over.
+          </p>
+
+          <ol className="mt-7 flex flex-wrap items-end gap-2 sm:gap-3">
+            {LADDER.map((rung, i) => (
+              <li key={rung.claims} className="flex items-end gap-2 sm:gap-3">
+                <div className="flex flex-col items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className="border-2 border-gold-deep bg-gold"
+                    style={{
+                      width: 22,
+                      // Each rung is visibly taller than the last.
+                      height: 16 + i * 9,
+                    }}
+                  />
+                  <span className="font-mono text-sm font-semibold tabular-nums">
+                    {rung.price}
+                  </span>
+                  <span className="text-[0.65rem] uppercase tracking-wide text-muted">
+                    {rung.claims === 0 ? "empty" : `take ${rung.claims}`}
+                  </span>
+                </div>
+                {i < LADDER.length - 1 && (
+                  <span aria-hidden="true" className="pb-9 text-muted">
+                    →
+                  </span>
+                )}
+              </li>
+            ))}
+            <li className="pb-9 text-sm text-muted">and up…</li>
+          </ol>
+
+          <p className="mt-5 text-sm text-muted">
+            Which means the cheapest thing on the board is always a square
+            nobody has touched — and there are a lot of those.
+          </p>
+        </div>
 
         <p className="mt-10 max-w-2xl rounded-xl border border-line bg-gold-soft/60 p-4 text-sm leading-relaxed text-foreground">
           <strong className="font-semibold">About the coins.</strong> Gold Coins

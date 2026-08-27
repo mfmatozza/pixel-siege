@@ -3,6 +3,7 @@ import Hero from "@/components/landing/Hero";
 import GridPreview from "@/components/landing/GridPreview";
 import HowItWorks from "@/components/landing/HowItWorks";
 import GameCards from "@/components/landing/GameCards";
+import Pricing from "@/components/landing/Pricing";
 import CtaBanner from "@/components/landing/CtaBanner";
 
 export default async function HomePage() {
@@ -15,6 +16,7 @@ export default async function HomePage() {
       <GridPreview />
       <HowItWorks />
       <GameCards />
+      <Pricing signedIn={signedIn} />
       <CtaBanner signedIn={signedIn} />
     </>
   );

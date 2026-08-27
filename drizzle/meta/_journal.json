@@ -15,6 +15,13 @@
       "when": 1787837978219,
       "tag": "0001_puzzling_sabretooth",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787840075551,
+      "tag": "0002_tough_tag",
+      "breakpoints": true
     }
   ]
 }

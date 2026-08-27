@@ -2,7 +2,12 @@ import { and, gte, lte, isNotNull, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { blocks, users } from "@/lib/db/schema";
 import { currentUserId } from "@/auth";
-import { GRID_COLS, GRID_ROWS, colorForUserId } from "@/lib/game/constants";
+import {
+  GRID_COLS,
+  GRID_ROWS,
+  colorForUserId,
+  priceFor,
+} from "@/lib/game/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +52,7 @@ export async function GET(req: Request) {
       x: blocks.x,
       y: blocks.y,
       ownerId: blocks.ownerId,
+      claims: blocks.claims,
       color: users.color,
     })
     .from(blocks)
@@ -67,6 +73,8 @@ export async function GET(req: Request) {
       y: r.y,
       o: r.ownerId,
       c: r.color ?? colorForUserId(r.ownerId ?? ""),
+      // What it costs to take this square next.
+      p: priceFor(r.claims),
     })),
     me,
   });

@@ -20,8 +20,8 @@ export default function CtaBanner({ signedIn }: { signedIn: boolean }) {
             Everything on the board is already someone&apos;s.
           </h2>
           <p className="mt-3 text-base leading-relaxed text-stone-800">
-            Except the parts that aren&apos;t — and those go for{" "}
-            {CLAIM_COST} coin. Take one before somebody else does.
+            Except the parts that aren&apos;t — and those still go for{" "}
+            {CLAIM_COST} coin. They only ever get more expensive from here.
           </p>
         </div>
 

@@ -1,6 +1,6 @@
 import PixelSiegeHero from "@/components/ui/animated-hero-section";
 import PixelButton from "@/components/ui/pixel-button";
-import { CLAIM_COST, OUTBID_COST, TOTAL_BLOCKS } from "@/lib/game/constants";
+import { CLAIM_COST, TOTAL_BLOCKS } from "@/lib/game/constants";
 
 export default function Hero({ signedIn }: { signedIn: boolean }) {
   return (
@@ -28,8 +28,9 @@ export default function Hero({ signedIn }: { signedIn: boolean }) {
             <strong className="font-semibold">
               {TOTAL_BLOCKS.toLocaleString()} squares
             </strong>
-            . {CLAIM_COST} Gold Coin takes an empty one. {OUTBID_COST} takes one
-            off somebody who already has it — and they don&apos;t get it back.
+            . An empty one costs {CLAIM_COST} Gold Coin. Every time a square
+            changes hands it gets a coin dearer — so the ground people actually
+            fight over is the ground nobody can afford.
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">

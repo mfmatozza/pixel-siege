@@ -6,8 +6,7 @@ import {
   GRID_ROWS,
   BLOCK_SIZE,
   CELL,
-  CLAIM_COST,
-  OUTBID_COST,
+  priceFor,
 } from "@/lib/game/constants";
 import { useGridData, keyOf, type Bounds } from "./useGridData";
 
@@ -24,18 +23,27 @@ const COLORS = {
 };
 
 export type ClaimResult =
-  | { ok: true; x: number; y: number; cost: number; outbid: boolean; balance: number }
+  | {
+      ok: true;
+      x: number;
+      y: number;
+      cost: number;
+      outbid: boolean;
+      balance: number;
+      nextPrice: number;
+    }
   | { ok: false; code: string; message: string };
 
 type Props = {
   me: string | null;
-  onClaim: (x: number, y: number) => Promise<ClaimResult>;
+  onClaim: (x: number, y: number, expectedPrice: number) => Promise<ClaimResult>;
   onSelect?: (info: BlockInfo | null) => void;
 };
 
 export type BlockInfo = {
   x: number;
   y: number;
+  /** What it costs to take this square right now. */
   cost: number;
   owned: boolean;
   mine: boolean;
@@ -300,7 +308,7 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
             y: b.y,
             owned: !!owner,
             mine: !!owner && owner.o === effectiveMe,
-            cost: owner ? OUTBID_COST : CLAIM_COST,
+            cost: owner?.p ?? priceFor(0),
           });
         }
       }
@@ -322,15 +330,22 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
 
     const k = keyOf(b.x, b.y);
     if (pending) return;
+    const quoted = blocks.current.get(k)?.p ?? priceFor(0);
     setPending(k);
-    const res = await onClaim(b.x, b.y);
+    const res = await onClaim(b.x, b.y, quoted);
     setPending(null);
 
     if (res.ok) {
-      setLocal(b.x, b.y, effectiveMe ?? "me", COLORS.gold);
+      setLocal(b.x, b.y, effectiveMe ?? "me", COLORS.gold, res.nextPrice);
       // The pointer hasn't moved, so the readout would still advertise the
-      // pre-claim price — refresh it to reflect the new owner.
-      onSelect?.({ x: b.x, y: b.y, owned: true, mine: true, cost: OUTBID_COST });
+      // pre-claim price — refresh it to the new, higher one.
+      onSelect?.({
+        x: b.x,
+        y: b.y,
+        owned: true,
+        mine: true,
+        cost: res.nextPrice,
+      });
       setFlash({
         text: res.outbid
           ? `Taken from its owner for ${res.cost} coins`
@@ -339,8 +354,9 @@ export default function GridCanvas({ me, onClaim, onSelect }: Props) {
       });
     } else {
       setFlash({ text: res.message, tone: "err" });
-      // A lost race means our view of that block is stale — refetch.
-      if (res.code === "BEATEN_TO_IT") {
+      // A lost race, or a price that moved under us, means our view of that
+      // block is stale — refetch.
+      if (res.code === "BEATEN_TO_IT" || res.code === "PRICE_CHANGED") {
         const bounds = visibleBounds();
         requestBounds(bounds);
       }

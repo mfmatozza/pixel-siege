@@ -9,7 +9,8 @@ import {
   GRID_ROWS,
 } from "@/lib/game/constants";
 
-export type OwnedBlock = { o: string; c: string };
+/** `p` is what the square costs to take next. */
+export type OwnedBlock = { o: string; c: string; p: number };
 /** Sparse map, keyed "x,y". An absent key is an empty block. */
 export type BlockMap = Map<string, OwnedBlock>;
 
@@ -85,7 +86,7 @@ export function useGridData(meFromServer: string | null) {
         );
         if (!res.ok) return;
         const data: {
-          blocks: { x: number; y: number; o: string; c: string }[];
+          blocks: { x: number; y: number; o: string; c: string; p: number }[];
           me: string | null;
         } = await res.json();
 
@@ -103,7 +104,7 @@ export function useGridData(meFromServer: string | null) {
           }
         }
         for (const b of data.blocks) {
-          blocksRef.current.set(keyOf(b.x, b.y), { o: b.o, c: b.c });
+          blocksRef.current.set(keyOf(b.x, b.y), { o: b.o, c: b.c, p: b.p });
         }
         for (const e of buffered) {
           blocksRef.current.set(keyOf(e.x, e.y), e.block);
@@ -161,8 +162,14 @@ export function useGridData(meFromServer: string | null) {
         const ch = pusher.subscribe(name);
         ch.bind(
           "block:claimed",
-          (e: { x: number; y: number; ownerId: string; color: string }) => {
-            const block: OwnedBlock = { o: e.ownerId, c: e.color };
+          (e: {
+            x: number;
+            y: number;
+            ownerId: string;
+            color: string;
+            price: number;
+          }) => {
+            const block: OwnedBlock = { o: e.ownerId, c: e.color, p: e.price };
             blocksRef.current.set(keyOf(e.x, e.y), block);
             liveBufferRef.current?.push({ x: e.x, y: e.y, block });
             bump();
@@ -187,8 +194,8 @@ export function useGridData(meFromServer: string | null) {
 
   /** Optimistic local write, used right after our own successful claim. */
   const setLocal = useCallback(
-    (x: number, y: number, owner: string, color: string) => {
-      blocksRef.current.set(keyOf(x, y), { o: owner, c: color });
+    (x: number, y: number, owner: string, color: string, price: number) => {
+      blocksRef.current.set(keyOf(x, y), { o: owner, c: color, p: price });
       bump();
     },
     [bump],
