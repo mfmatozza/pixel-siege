@@ -1,36 +1,149 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pixel Siege
 
-## Getting Started
+A live, pay-to-claim pixel territory game. 100,000 blocks on a 400×250 grid.
+Claim an empty block for 1 Gold Coin, or take someone else's for 2 — they lose
+it outright, no refund. Coins are also spendable on two mini-games.
 
-First, run the development server:
+## Gold Coins are a closed loop
+
+Gold Coins can be bought with real money but **can never be redeemed, cashed
+out, or transferred between users**. They are spendable only on blocks and
+mini-games inside the app. This is a deliberate legal boundary — do not add a
+withdrawal, payout, or coin-transfer feature.
+
+## Stack
+
+| Concern    | Choice                                            |
+| ---------- | ------------------------------------------------- |
+| Framework  | Next.js (App Router), TypeScript, Tailwind        |
+| Hosting    | Vercel                                            |
+| Database   | Vercel Postgres (Neon) via Drizzle ORM            |
+| Realtime   | Pusher Channels, sharded by grid chunk            |
+| Auth       | Auth.js (NextAuth v5), email magic link           |
+| Payments   | Polar (merchant of record)                        |
+| Animation  | Framer Motion (UI), GSAP (coin-flip arc)          |
+
+No Supabase, no Firebase, no other BaaS.
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local     # then fill it in
+npm run db:migrate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+You need a Postgres URL in `DATABASE_URL`. For local work:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+docker run -d --name pixel-siege-db \
+  -e POSTGRES_PASSWORD=devpass -e POSTGRES_USER=dev -e POSTGRES_DB=pixelsiege \
+  -p 55433:5432 postgres:16-alpine
+# DATABASE_URL=postgres://dev:devpass@localhost:55433/pixelsiege
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Pusher and Polar credentials are optional in development — the app degrades
+gracefully. Without Pusher you simply don't see other players' claims live;
+without Polar the buy-coins links won't resolve. Use `npm run db:grant` to
+give yourself coins instead.
 
-## Learn More
+In development the sign-in page also offers a **dev sign-in** that skips
+email entirely. It is not registered when `NODE_ENV=production`.
 
-To learn more about Next.js, take a look at the following resources:
+## Scripts
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Script                 | What it does                                          |
+| ---------------------- | ----------------------------------------------------- |
+| `npm run db:generate`  | Generate a migration from the schema                   |
+| `npm run db:migrate`   | Apply migrations                                       |
+| `npm run db:seed [n]`  | Scatter ~n claimed blocks so the grid looks alive      |
+| `npm run db:grant <email> <n>` | Credit coins **through the ledger**            |
+| `npm run db:reconcile` | Assert every balance equals the sum of its ledger rows |
+| `npm run check:webhook`| Assert purchase credits survive a Polar retry          |
+| `npm run typecheck`    | `tsc --noEmit`                                         |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## How the pieces fit
 
-## Deploy on Vercel
+### The grid is a canvas, not 100,000 DOM nodes
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+`components/grid/GridCanvas.tsx` draws only the blocks inside the viewport
+plus a one-block ring, on every camera move. The camera is a world-space
+offset; panning is drag + wheel, and the render loop only repaints when
+something marks the canvas dirty.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The `blocks` table is **sparse** — a row exists only once a block has been
+claimed, so an absent `(x, y)` is an empty block. A fresh region therefore
+costs almost nothing to fetch, and `GET /api/blocks` returns only the claimed
+blocks inside a bounding box (span capped at 200 per axis).
+
+### Claiming is the part that has to be airtight
+
+`POST /api/blocks/claim` runs in one transaction:
+
+1. `SELECT … FOR UPDATE` on the target block, so two simultaneous outbids
+   serialize instead of racing.
+2. Re-reads the current owner **inside** the transaction — never trusting the
+   client's idea of who owns it.
+3. Costs 1 if unowned, 2 if owned. Debits, writes the ledger row, reassigns.
+4. Commits, *then* publishes to Pusher — a rolled-back claim is never
+   broadcast.
+
+An empty block has no row to lock, so the insert relies on the
+`unique(x, y)` index instead: a concurrent insert loses and gets a
+`BEATEN_TO_IT` error rather than silently doing nothing.
+
+The balance check lives in the UPDATE's `WHERE` clause
+(`gold_balance >= amount`), so two concurrent spends can't both pass a
+"do they have enough?" test and overdraw.
+
+### Every coin movement writes a ledger row
+
+`users.gold_balance` is a cached total. `ledger` is the truth: purchases,
+claims, outbids, and every game win or loss. `npm run db:reconcile` asserts
+the two agree, and it should always pass — if it drifts, some code path moved
+coins without recording why.
+
+Never bump `gold_balance` with a bare `UPDATE`; use `db:grant` or the helpers
+in `lib/game/economy.ts`.
+
+### Games resolve server-side
+
+The coin flip outcome is generated by the server with `crypto.randomInt` and
+returned with the round; the client only animates toward a result that has
+already been decided and settled. Blackjack keeps the deck and the dealer's
+hole card server-side — `publicView()` in `lib/game/blackjack.ts` is the only
+thing the client ever sees, and it withholds both until the round resolves.
+Player actions take a row lock, so a double-tapped Hit can't deal the same
+card twice.
+
+### Realtime is sharded
+
+One global channel would push every claim on the board to every client.
+Instead the grid is cut into 50×50-block chunks (8×5 = 40 channels); clients
+subscribe only to the chunks their viewport covers and unsubscribe as they
+pan away.
+
+## Deploying
+
+1. Push to GitHub, then import the repo as a new Vercel project.
+2. Set every var from `.env.example` in the Vercel project settings — they
+   must exist in the deployed environment, not just `.env.local`.
+3. Create the four bundle products in the Polar dashboard and put their ids
+   in `POLAR_PRODUCT_*`.
+4. Point a Polar webhook at `https://<your-domain>/api/webhook/polar` and put
+   its secret in `POLAR_WEBHOOK_SECRET`.
+5. Run `npm run db:migrate` against the production database before the first
+   deploy.
+
+### A note on the purchase webhook
+
+Polar retries webhooks, so `order.paid` must be idempotent. The guard is a
+**partial** unique index on `ledger(ref_id) WHERE reason = 'purchase'`, and
+the `ON CONFLICT` clause has to repeat that predicate or Postgres can't infer
+the index and the insert throws `42P10` — meaning every purchase 500s and
+customers pay for nothing.
+
+Drizzle's `onConflictDoNothing` reads `where` for this, **not** `targetWhere`
+(which only `onConflictDoUpdate` honours). `npm run check:webhook` exists to
+catch this if it ever regresses; run it after upgrading `drizzle-orm`.
