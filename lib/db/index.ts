@@ -5,7 +5,14 @@ import * as schema from "./schema";
 const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
-  throw new Error("DATABASE_URL is not set");
+  // Deliberately fatal, and deliberately at import time: `next build` imports
+  // every route module to collect page data, so this fails the build rather
+  // than shipping something that 500s on first request. Set the var in your
+  // Vercel project settings *before* the first deploy.
+  throw new Error(
+    "DATABASE_URL is not set. Copy .env.example to .env.local for local " +
+      "development, or add it to your Vercel project's environment variables.",
+  );
 }
 
 /**

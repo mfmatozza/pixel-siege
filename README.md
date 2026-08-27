@@ -135,6 +135,12 @@ pan away.
 1. Push to GitHub, then import the repo as a new Vercel project.
 2. Set every var from `.env.example` in the Vercel project settings — they
    must exist in the deployed environment, not just `.env.local`.
+
+   **Set `DATABASE_URL` before the first deploy.** `next build` imports every
+   route module to collect page data, so a missing `DATABASE_URL` fails the
+   build outright (with that message) rather than deploying something that
+   500s on first request.
+
 3. Create the four bundle products in the Polar dashboard and put their ids
    in `POLAR_PRODUCT_*`.
 4. Point a Polar webhook at `https://<your-domain>/api/webhook/polar` and put
