@@ -46,6 +46,13 @@ export default async function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          defer
+          src="https://umami-analytics-five-rosy.vercel.app/script.js"
+          data-website-id="7b285b81-da6e-4f14-a9e6-2fbe3d5cbb89"
+        />
+      </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <SessionProvider session={session}>
           <BalanceProvider initial={balance}>
